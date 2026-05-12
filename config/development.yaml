@@ -1,0 +1,76 @@
+# Development configuration for local testing
+# Use smaller chunk sizes and batch sizes for memory efficiency on development machines
+
+project:
+  name: california-wildfire-risk-comparison
+  description: Climate risk comparison across burn probability datasets for California
+  state_abbrev: CA
+  state_fips: "06"
+  target_crs: "EPSG:4326"
+  version: "1.0.0"
+
+data_sources:
+  carbonplan:
+    bucket: "us-west-2.opendata.source.coop"
+    prefix: "carbonplan/carbonplan-ocr/output/fire-risk/tensor/production/v1.1.0/ocr.icechunk"
+    region: "us-west-2"
+    anonymous: true
+    version: "v1.1.0"
+    variables:
+      bp_2011: "bp_2011"
+      bp_2011_riley: "bp_2011_riley"
+      crps_scott: "crps_scott"
+
+  usda:
+    s3_uri: "s3://us-west-2.opendata.source.coop/espm-288/espm-288-testing/BP_CA_cog.tif"
+
+  buildings:
+    s3_uri: "s3://us-west-2.opendata.source.coop/carbonplan/carbonplan-ocr/output/fire-risk/vector/production/v1.1.0/geoparquet/buildings.parquet"
+    columns_to_keep: []
+
+  boundaries:
+    source_url: "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_state_500k.zip"
+    filter_field: "STUSPS"
+    filter_value: "CA"
+
+datasets:
+  burn_probability:
+    - name: "bp_2011"
+      label: "CarbonPlan (Wind-Adjusted)"
+      source: "carbonplan"
+      variable: "bp_2011"
+      description: "Wind-adjusted version of Riley et al. burn probability"
+
+    - name: "bp_2011_riley"
+      label: "Riley et al. (Original)"
+      source: "carbonplan"
+      variable: "bp_2011_riley"
+      description: "Original Riley et al. burn probability dataset"
+
+    - name: "bp_usda"
+      label: "USDA/ESPM-288"
+      source: "usda"
+      description: "USDA energy-balance fire model for California"
+
+processing:
+  nodata_value: -9999
+  output_dtype: "float32"
+  resampling_method: "bilinear"
+  spatial_chunk_size: 512          # Smaller chunks for development
+  building_batch_size: 5000        # Smaller batches for development
+  verify_alignment: true
+
+outputs:
+  base_directory: "data/processed"
+  rasters:
+    enabled: true
+    directory: "data/processed/rasters"
+    format: "COG"
+    compression: "deflate"
+  buildings:
+    directory: "data/processed/buildings"
+    format: "GeoParquet"
+    partition_by:
+      - "state_fips"
+      - "county_fips"
+    filename_pattern: "buildings_ca_risk"
